@@ -15,11 +15,7 @@ class GeneticSVMPredictor:
     def __init__(self, population_size: int = 20, generations: int = 30,
                  cv_folds: int = 3, random_seed: int = 42,
                  tournament_size: int = 3, C: float = 1.0,
-                 epsilon: float = 0.1, gamma: str = "scale",
-                 feature_penalty_weight: float = 0.1) -> None:
-        if not np.isfinite(feature_penalty_weight) or feature_penalty_weight < 0:
-            raise ValueError("feature_penalty_weight must be a finite non-negative number")
-
+                 epsilon: float = 0.1, gamma: str = "scale") -> None:
         self.population_size = population_size
         self.generations = generations
         self.cv_folds = cv_folds
@@ -28,7 +24,6 @@ class GeneticSVMPredictor:
         self.C = C
         self.epsilon = epsilon
         self.gamma = gamma
-        self.feature_penalty_weight = feature_penalty_weight
         self.model = None
         self.selected_features: List[str] = []
         self._details: Dict[str, Any] = {}
@@ -69,15 +64,13 @@ class GeneticSVMPredictor:
             scoring="neg_mean_squared_error",
             n_jobs=-1
         )
-        mean_mse = -float(np.mean(scores))
-        feature_ratio = float(mask.sum()) / X.shape[1]
-        return -mean_mse - self.feature_penalty_weight * feature_ratio
+        return -float(np.mean(scores))
 
     def _tournament(self, population: List[np.ndarray],
                     fitness: List[float]) -> np.ndarray:
         tournament_size = min(self.tournament_size, len(population))
         candidates = np.random.choice(len(population), size=tournament_size, replace=False)
-        best_index = candidates[np.argmax([fitness[i] for i in candidates])]
+        best_index = candidates[np.argmin([fitness[i] for i in candidates])]
         return population[best_index].copy()
 
     def _crossover(self, parent_a: np.ndarray,
@@ -111,17 +104,14 @@ class GeneticSVMPredictor:
         import matplotlib.pyplot as plt
 
         generations = self.fitness_history["generation"]
-        best_loss = [-value for value in self.fitness_history["max"]]
-        worst_loss = [-value for value in self.fitness_history["min"]]
-        mean_loss = [-value for value in self.fitness_history["mean"]]
 
         plt.figure(figsize=(8, 5))
-        plt.plot(generations, best_loss, marker="o", label="Best weighted loss")
-        plt.plot(generations, worst_loss, marker="o", label="Worst weighted loss")
-        plt.plot(generations, mean_loss, marker="o", label="Average weighted loss")
+        plt.plot(generations, self.fitness_history["max"], marker="o", label="Maximum MSE")
+        plt.plot(generations, self.fitness_history["min"], marker="o", label="Minimum MSE")
+        plt.plot(generations, self.fitness_history["mean"], marker="o", label="Average MSE")
         plt.xlabel("Generation")
-        plt.ylabel("MSE + weighted feature ratio")
-        plt.title("GA Weighted Objective by Generation")
+        plt.ylabel("MSE")
+        plt.title("GA Positive MSE by Generation")
         plt.legend()
         plt.grid(True, linestyle="--", alpha=0.5)
         plt.tight_layout()
@@ -151,7 +141,7 @@ class GeneticSVMPredictor:
 
         for generation in range(self.generations):
             next_population: List[np.ndarray] = []
-            elite_index = int(np.argmax(fitness))
+            elite_index = int(np.argmin(fitness))
             next_population.append(population[elite_index].copy())
 
             while len(next_population) < self.population_size:
@@ -165,13 +155,9 @@ class GeneticSVMPredictor:
             population = next_population[:self.population_size]
             fitness = [self._fitness(chromosome, X, y, cv) for chromosome in population]
             self._record_fitness(generation + 1, fitness)
-            best_index = int(np.argmax(fitness))
+            best_index = int(np.argmin(fitness))
             best_mask = self._selected_mask(population[best_index])
-            best_feature_ratio = float(best_mask.sum()) / n_features
-            best_mse = -fitness[best_index] - (
-                self.feature_penalty_weight * best_feature_ratio
-            )
-            best_score = float(np.sqrt(best_mse))
+            best_score = float(np.sqrt(fitness[best_index]))
             print("GA generation {}/{} - CV RMSE: {:.6f} - features: {}".format(
                 generation + 1,
                 self.generations,
@@ -179,7 +165,7 @@ class GeneticSVMPredictor:
                 int(best_mask.sum())
             ))
 
-        best_index = int(np.argmax(fitness))
+        best_index = int(np.argmin(fitness))
         best_chromosome = population[best_index]
         best_mask = self._selected_mask(best_chromosome)
         self.selected_features = X.columns[best_mask].tolist()
@@ -192,26 +178,17 @@ class GeneticSVMPredictor:
             ("svr", SVR(kernel="rbf", C=self.C, epsilon=self.epsilon, gamma=self.gamma))
         ])
         self.model.fit(X[self.selected_features], y)
-        feature_ratio = float(best_mask.sum()) / n_features
-        cv_mse = -fitness[best_index] - (
-            self.feature_penalty_weight * feature_ratio
-        )
         self._details = {
             "encoding": "binary",
-            "objective": "weighted_single_objective",
-            "fitness_formula": "-MSE - feature_penalty_weight * selected_feature_ratio",
-            "feature_penalty_weight": self.feature_penalty_weight,
-            "feature_ratio": feature_ratio,
-            "feature_penalty": self.feature_penalty_weight * feature_ratio,
-            "best_fitness": float(fitness[best_index]),
+            "objective": "minimize_mse",
             "selected_features": self.selected_features,
             "feature_count": len(self.selected_features),
             "selected_mask": best_mask.astype(int).tolist(),
             "C": self.C,
             "epsilon": self.epsilon,
             "gamma": self.gamma,
-            "cv_mse": float(cv_mse),
-            "cv_rmse": float(np.sqrt(cv_mse)),
+            "cv_mse": float(fitness[best_index]),
+            "cv_rmse": float(np.sqrt(fitness[best_index])),
             "fitness_history": self.fitness_history.copy()
         }
         return self

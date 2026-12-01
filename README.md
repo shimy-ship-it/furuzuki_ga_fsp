@@ -6,6 +6,7 @@ All source and split CSV files are stored in `dataset/`. Data is randomly split 
 
 ```text
 train_ga_svm.py        Independent GA-SVM training entry point
+train_ga_svm_adaptive.py Adaptive GA-SVM training entry point
 train_neural.py        Independent PyTorch neural-network entry point
 train_linear.py        Independent linear-regression entry point
 dataset_utils.py       Dataset loading and 80/20 splitting
@@ -14,7 +15,7 @@ models/neural_network.py  PyTorch implementation
 models/linear_regression.py Linear regression implementation
 ```
 
-The neural-network module contains only the PyTorch feed-forward architecture. Training and prediction are implemented in `train_neural.py`, using Adam, mini-batches, and CPU tensors without a validation split or early stopping.
+The models use separate implementations and separate training scripts. The neural network is implemented with a simple PyTorch feed-forward network, Adam, mini-batches, and CPU tensor operations without a validation split or early stopping.
 
 ## Install
 
@@ -26,6 +27,8 @@ python -m pip install -r requirements.txt
 
 ```powershell
 python train_ga_svm.py
+python train_ga_svm_adaptive.py
+python train_ga_svm_adaptive_population_sweep.py
 python train_neural.py
 python train_linear.py
 ```
@@ -36,14 +39,22 @@ python train_linear.py
 --population       GA population size (default: 10)
 --generations      GA generations (default: 5)
 --cv-folds         Fitness cross-validation folds (default: 3)
---feature-penalty-weight
-                   Feature ratio penalty weight (default: 0.1)
 --dataset-dir      Split CSV directory (default: dataset)
 --output-dir       Output directory (default: output-ga-svm)
 ```
 
-The GA maximizes `-MSE - feature_penalty_weight * (selected features / total features)`,
-balancing cross-validation error and the number of selected features.
+The GA minimizes positive cross-validation MSE; lower fitness values are better.
+
+The adaptive GA-SVM variant keeps the baseline GA-SVM model unchanged, uses uniform crossover,
+and adjusts its bit-flip mutation rate based on improvement or stagnation. Its defaults are
+an initial rate of `0.08`, bounds of `0.02` to `0.20`, and a stagnation limit of 5 generations.
+Run it with `python train_ga_svm_adaptive.py`; its outputs are saved under
+`output-ga-svm-adaptive/`.
+
+To compare population sizes from 10 to 100 in steps of 10, run
+`python train_ga_svm_adaptive_population_sweep.py`. It writes CSV/JSON metrics and
+an RMSE comparison plot to `output-ga-svm-adaptive-sweep/`. Use `--generations`
+and `--cv-folds` to control runtime and evaluation settings.
 
 ### Linear regression options
 
