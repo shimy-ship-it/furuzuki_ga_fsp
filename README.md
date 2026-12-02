@@ -29,6 +29,7 @@ python -m pip install -r requirements.txt
 python train_ga_svm.py
 python train_ga_svm_adaptive.py
 python train_ga_svm_adaptive_population_sweep.py
+python train_ga_svm_adaptive_tournament_sweep.py
 python train_neural.py
 python train_linear.py
 ```
@@ -55,6 +56,11 @@ To compare population sizes from 10 to 100 in steps of 10, run
 `python train_ga_svm_adaptive_population_sweep.py`. It writes CSV/JSON metrics and
 an RMSE comparison plot to `output-ga-svm-adaptive-sweep/`. Use `--generations`
 and `--cv-folds` to control runtime and evaluation settings.
+
+To compare tournament sizes 2 through 10 with population 30 and 50 generations, run
+`python train_ga_svm_adaptive_tournament_sweep.py`. It saves CSV/JSON metrics and
+an RMSE plot under `output-ga-svm-adaptive-tournament-sweep/`. The population and
+generation counts can be overridden for shorter test runs.
 
 ### Linear regression options
 
