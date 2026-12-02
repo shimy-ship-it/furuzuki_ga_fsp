@@ -74,10 +74,14 @@ def main() -> int:
     }
 
     os.makedirs(args.output_dir, exist_ok=True)
-    plot_path = os.path.join(
+    fitness_plot_path = os.path.join(
         args.output_dir, "ga_singlepoint_adaptive_iteration_history.png"
     )
-    model.plot_fitness_history(plot_path)
+    mutation_plot_path = os.path.join(
+        args.output_dir, "ga_singlepoint_adaptive_mutation_rate.png"
+    )
+    model.plot_fitness_history(fitness_plot_path)
+    model.plot_mutation_rate_history(mutation_plot_path)
     joblib.dump(
         model,
         os.path.join(args.output_dir, "ga_svm_singlepoint_adaptive_model.joblib")
@@ -101,7 +105,8 @@ def main() -> int:
         metrics["MAE"], metrics["RMSE"], metrics["R2"]))
     print("Saved single-point/adaptive GA-SVM results to {}".format(
         os.path.abspath(args.output_dir)))
-    print("Saved iteration plot to {}".format(os.path.abspath(plot_path)))
+    print("Saved fitness history plot to {}".format(os.path.abspath(fitness_plot_path)))
+    print("Saved mutation-rate plot to {}".format(os.path.abspath(mutation_plot_path)))
     return 0
 
 
