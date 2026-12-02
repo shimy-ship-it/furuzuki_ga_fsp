@@ -97,6 +97,10 @@ class GeneticSVMPredictor:
         self.fitness_history["min"].append(float(np.min(fitness)))
         self.fitness_history["mean"].append(float(np.mean(fitness)))
 
+    def _record_generation(self, generation: int, population: List[np.ndarray],
+                           fitness: List[float]) -> None:
+        self._record_fitness(generation, fitness)
+
     def plot_fitness_history(self, output_path: str) -> None:
         if not self.fitness_history["generation"]:
             raise RuntimeError("No fitness history has been recorded")
@@ -137,7 +141,7 @@ class GeneticSVMPredictor:
             "min": [],
             "mean": []
         }
-        self._record_fitness(0, fitness)
+        self._record_generation(0, population, fitness)
 
         for generation in range(self.generations):
             next_population: List[np.ndarray] = []
@@ -154,7 +158,7 @@ class GeneticSVMPredictor:
 
             population = next_population[:self.population_size]
             fitness = [self._fitness(chromosome, X, y, cv) for chromosome in population]
-            self._record_fitness(generation + 1, fitness)
+            self._record_generation(generation + 1, population, fitness)
             best_index = int(np.argmin(fitness))
             best_mask = self._selected_mask(population[best_index])
             best_score = float(np.sqrt(fitness[best_index]))

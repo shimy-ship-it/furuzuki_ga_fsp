@@ -46,6 +46,8 @@ class AdaptiveGeneticSVMPredictor(GeneticSVMPredictor):
         self.decrease_factor = decrease_factor
         self.mutation_rate = mutation_rate
         self.mutation_rate_history: List[float] = []
+        self.best_fitness_history: List[float] = []
+        self.best_feature_count_history: List[int] = []
         self._best_fitness = float("inf")
         self._stagnant_generations = 0
 
@@ -66,11 +68,19 @@ class AdaptiveGeneticSVMPredictor(GeneticSVMPredictor):
             mutated[np.random.randint(0, len(mutated))] = 1
         return mutated.astype(np.int8)
 
-    def _record_fitness(self, generation: int, fitness: List[float]) -> None:
-        super(AdaptiveGeneticSVMPredictor, self)._record_fitness(generation, fitness)
+    def _record_generation(self, generation: int, population: List[np.ndarray],
+                           fitness: List[float]) -> None:
+        super(AdaptiveGeneticSVMPredictor, self)._record_generation(
+            generation, population, fitness
+        )
+        best_index = int(np.argmin(fitness))
+        generation_best = float(fitness[best_index])
+        self.best_fitness_history.append(generation_best)
+        self.best_feature_count_history.append(
+            int(self._selected_mask(population[best_index]).sum())
+        )
         self.mutation_rate_history.append(self.mutation_rate)
 
-        generation_best = float(np.min(fitness))
         if generation_best < self._best_fitness - 1e-12:
             self._best_fitness = generation_best
             self._stagnant_generations = 0
@@ -92,6 +102,8 @@ class AdaptiveGeneticSVMPredictor(GeneticSVMPredictor):
             y: pd.Series) -> "AdaptiveGeneticSVMPredictor":
         self.mutation_rate = self.initial_mutation_rate
         self.mutation_rate_history = []
+        self.best_fitness_history = []
+        self.best_feature_count_history = []
         self._best_fitness = float("inf")
         self._stagnant_generations = 0
         super(AdaptiveGeneticSVMPredictor, self).fit(X, y)
@@ -106,6 +118,58 @@ class AdaptiveGeneticSVMPredictor(GeneticSVMPredictor):
             "stagnation_limit": self.stagnation_limit,
             "increase_factor": self.increase_factor,
             "decrease_factor": self.decrease_factor,
-            "mutation_rate_history": list(self.mutation_rate_history)
+            "iteration_history": {
+                "generation": list(self.fitness_history["generation"]),
+                "best_fitness": list(self.best_fitness_history),
+                "mutation_rate": list(self.mutation_rate_history),
+                "feature_count": list(self.best_feature_count_history)
+            }
         })
         return self
+
+    def plot_fitness_history(self, output_path: str) -> None:
+        if not self.best_fitness_history:
+            raise RuntimeError("No iteration history has been recorded")
+
+        import matplotlib.pyplot as plt
+
+        generations = self.fitness_history["generation"]
+        figure, fitness_axis = plt.subplots(figsize=(10, 6))
+        mutation_axis = fitness_axis.twinx()
+        feature_axis = fitness_axis.twinx()
+        feature_axis.spines["right"].set_position(("outward", 55))
+
+        fitness_line, = fitness_axis.plot(
+            generations,
+            self.best_fitness_history,
+            color="tab:blue",
+            marker="o",
+            label="Best MSE"
+        )
+        mutation_line, = mutation_axis.plot(
+            generations,
+            self.mutation_rate_history,
+            color="tab:orange",
+            marker="s",
+            label="Mutation rate"
+        )
+        feature_line, = feature_axis.plot(
+            generations,
+            self.best_feature_count_history,
+            color="tab:green",
+            marker="^",
+            label="Selected feature count"
+        )
+
+        fitness_axis.set_xlabel("Generation")
+        fitness_axis.set_ylabel("Best MSE", color="tab:blue")
+        mutation_axis.set_ylabel("Mutation rate", color="tab:orange")
+        feature_axis.set_ylabel("Selected feature count", color="tab:green")
+        fitness_axis.set_title("Adaptive GA-SVM Iteration History")
+        fitness_axis.grid(True, linestyle="--", alpha=0.5)
+
+        lines = [fitness_line, mutation_line, feature_line]
+        fitness_axis.legend(lines, [line.get_label() for line in lines], loc="best")
+        figure.tight_layout()
+        figure.savefig(output_path, dpi=150, bbox_inches="tight")
+        plt.close(figure)

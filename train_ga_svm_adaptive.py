@@ -72,7 +72,7 @@ def main() -> int:
     }
 
     os.makedirs(args.output_dir, exist_ok=True)
-    fitness_plot_path = os.path.join(args.output_dir, "ga_fitness_history.png")
+    fitness_plot_path = os.path.join(args.output_dir, "ga_adaptive_iteration_history.png")
     model.plot_fitness_history(fitness_plot_path)
     joblib.dump(model, os.path.join(args.output_dir, "ga_svm_adaptive_model.joblib"))
     results = {

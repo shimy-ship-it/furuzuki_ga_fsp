@@ -50,7 +50,8 @@ The adaptive GA-SVM variant keeps the baseline GA-SVM model unchanged, uses unif
 and adjusts its bit-flip mutation rate based on improvement or stagnation. Its defaults are
 an initial rate of `0.08`, bounds of `0.02` to `0.20`, and a stagnation limit of 5 generations.
 Run it with `python train_ga_svm_adaptive.py`; its outputs are saved under
-`output-ga-svm-adaptive/`.
+`output-ga-svm-adaptive/`. Its three-metric iteration chart is saved as
+`ga_adaptive_iteration_history.png`, separate from the baseline GA chart.
 
 To compare population sizes from 10 to 100 in steps of 10, run
 `python train_ga_svm_adaptive_population_sweep.py`. It writes CSV/JSON metrics and
